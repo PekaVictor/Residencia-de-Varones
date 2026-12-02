@@ -1,5 +1,4 @@
-﻿# Residencia-de-Varones-
-# Monitoría – Residencia de Varones
+﻿# Monitoría – Residencia de Varones
 
 Aplicación web full-stack para administrar las tareas de monitoría de la Residencia de Varones. Permite iniciar sesión, gestionar usuarios, categorías y tareas (con prioridad y estado) y ver una gráfica de resumen.
 
