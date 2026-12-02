@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+
+    // Cargar gráfica de pedidos
+    async function cargarGrafica() {
+    const res = await fetch("http://localhost:5000/estadisticas/pedidos", {
+    "Content-Type": "application/json"
+
+  });
+  const data = await res.json();
+  
+  //asignar valores del data a un arreglo para pasarlo a chartjs
+  const usuarios = data.map(item => item.Usuario);
+  const cantidad = data.map(item => item.TotalPedidos);
+
+
+  const ctx = document.getElementById("graficaPedidos").getContext("2d");
+  window.graficaPedidos = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: usuarios,
+      datasets: [{
+        label: "Pedidos por Usuario",
+        data: cantidad,
+        backgroundColor: "rgba(54, 162, 235, 0.6)",
+        borderColor: "rgba(54, 162, 235, 1)",
+        borderWidth: 1
+      }]
+    },
+    options: {
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+
+cargarGrafica();
+
+</script>
+     <canvas id="graficaPedidos" width="400" height="200"></canvas>
+     
+</script>
+</body>
+</html>

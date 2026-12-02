@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoría – Iniciar sesión</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container" style="max-width: 400px; margin-top: 12vh;">
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h4 class="text-center mb-1">Monitoría</h4>
+            <p class="text-center text-secondary mb-4">Residencia de Varones</p>
+
+            <form id="formLogin">
+                <div class="mb-3">
+                    <label for="email" class="form-label">Correo electrónico</label>
+                    <input type="email" class="form-control" id="email" autocomplete="username" required>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">Contraseña</label>
+                    <input type="password" class="form-control" id="password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="btnIngresar">Ingresar</button>
+            </form>
+
+            <p id="mensaje" class="text-center mt-3 mb-0 fw-semibold" role="alert"></p>
+        </div>
+    </div>
+</div>
+
+<script src="common.js"></script>
+<script>
+// Si ya inició sesión, lo mandamos directo a la página principal
+if (getToken()) location.href = "index.html";
+
+document.getElementById("formLogin").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const mensaje = document.getElementById("mensaje");
+    const boton = document.getElementById("btnIngresar");
+    boton.disabled = true;
+
+    try {
+        const res = await fetch(API_BASE + "/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                email: document.getElementById("email").value.trim(),
+                password: document.getElementById("password").value
+            })
+        });
+        const data = await res.json();
+
+        mensaje.textContent = data.message;
+        mensaje.className = "text-center mt-3 mb-0 fw-semibold " + (data.success ? "text-success" : "text-danger");
+
+        if (data.success) {
+            localStorage.setItem("token", data.token);
+            localStorage.setItem("usuario", JSON.stringify(data.usuario));
+            setTimeout(() => { location.href = "index.html"; }, 800);
+            return;
+        }
+    } catch (error) {
+        mensaje.textContent = "⚠️ No se pudo conectar con el servidor. ¿Está corriendo en el puerto 5000?";
+        mensaje.className = "text-center mt-3 mb-0 fw-semibold text-danger";
+    }
+    boton.disabled = false;
+});
+</script>
+</body>
+</html>

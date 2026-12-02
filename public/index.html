@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoría – Residencia de Varones</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- CDN de Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="common.js"></script>
+    <script>exigirLogin();</script>
+</head>
+<body class="bg-light">
+<div id="nav"></div>
+
+<div class="container pb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h3 class="mb-0">Monitoría – Residencia de Varones</h3>
+            <small class="text-secondary">Administrador de tareas · Universidad de Navojoa</small>
+        </div>
+        <a href="tareas.html" class="btn btn-primary">Administrar tareas</a>
+    </div>
+
+    <div id="avisos"></div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+            <div class="display-6" id="kTotal">–</div><small class="text-secondary">Total de tareas</small></div></div></div>
+        <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+            <div class="display-6 text-warning-emphasis" id="kPend">–</div><small class="text-secondary">Pendientes</small></div></div></div>
+        <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+            <div class="display-6 text-primary" id="kProc">–</div><small class="text-secondary">En proceso</small></div></div></div>
+        <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body">
+            <div class="display-6 text-success" id="kComp">–</div><small class="text-secondary">Completadas</small></div></div></div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="mb-3">Tareas por monitor</h6>
+                    <canvas id="graficaMonitor" height="150"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="mb-3">Tareas por categoría</h6>
+                    <canvas id="graficaCategoria" height="150"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h6>Próximas fechas límite</h6>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Límite</th><th>Tarea</th><th>Monitor</th><th>Prioridad</th><th>Estado</th></tr></thead>
+                    <tbody id="proximas"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+pintarNav("index.html");
+
+let chartMonitor = null;
+let chartCategoria = null;
+
+function renderizarGrafica(canvasId, tareas, campo, labelDataset, colorFondo, colorBorde) {
+    const conteo = {};
+    tareas.forEach(t => { 
+        const valor = t[campo] || "Sin asignar";
+        conteo[valor] = (conteo[valor] || 0) + 1; 
+    });
+
+    const labels = Object.keys(conteo);
+    const datos = Object.values(conteo);
+
+    const ctx = document.getElementById(canvasId).getContext("2d");
+    
+    // Destruir instancias previas para evitar bugs visuales al actualizar
+    if (canvasId === "graficaMonitor" && chartMonitor) chartMonitor.destroy();
+    if (canvasId === "graficaCategoria" && chartCategoria) chartCategoria.destroy();
+
+    const nuevaGrafica = new Chart(ctx, {
+        type: "bar",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: labelDataset,
+                data: datos,
+                backgroundColor: colorFondo,
+                borderColor: colorBorde,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: { 
+                y: { beginAtZero: true, ticks: { stepSize: 1 } } 
+            }
+        }
+    });
+
+    if (canvasId === "graficaMonitor") chartMonitor = nuevaGrafica;
+    if (canvasId === "graficaCategoria") chartCategoria = nuevaGrafica;
+}
+
+async function cargarDashboard() {
+    try {
+        const tareas = await api("/tareas");
+        const cuenta = estado => tareas.filter(t => t.Estado === estado).length;
+
+        document.getElementById("kTotal").textContent = tareas.length;
+        document.getElementById("kPend").textContent  = cuenta("Pendiente");
+        document.getElementById("kProc").textContent  = cuenta("En proceso");
+        document.getElementById("kComp").textContent  = cuenta("Completada");
+
+        // Pintar gráficas profesionales con Chart.js
+        renderizarGrafica(
+            "graficaMonitor", 
+            tareas, 
+            "Monitor", 
+            "Tareas", 
+            "rgba(54, 162, 235, 0.6)", 
+            "rgba(54, 162, 235, 1)"
+        );
+        
+        renderizarGrafica(
+            "graficaCategoria", 
+            tareas, 
+            "Categoria", 
+            "Tareas", 
+            "rgba(75, 192, 192, 0.6)", 
+            "rgba(75, 192, 192, 1)"
+        );
+
+        const proximas = tareas
+            .filter(t => t.Estado !== "Completada")
+            .sort((a, b) => a.FechaLimite.localeCompare(b.FechaLimite))
+            .slice(0, 5);
+
+        document.getElementById("proximas").innerHTML = proximas.length
+            ? proximas.map(t => `
+                <tr>
+                    <td>${escapar(t.FechaLimite)}</td>
+                    <td>${escapar(t.Titulo)}</td>
+                    <td>${escapar(t.Monitor)}</td>
+                    <td><span class="${CLASE_PRIORIDAD[t.Prioridad] || ""}">${escapar(t.Prioridad)}</span></td>
+                    <td><span class="badge ${CLASE_ESTADO[t.Estado]}">${escapar(t.Estado)}</span></td>
+                </tr>`).join("")
+            : `<tr><td colspan="5" class="text-secondary">No hay tareas por vencer. 🎉</td></tr>`;
+    } catch (error) {
+        mostrarAviso("No se pudieron cargar los datos: " + escapar(error.message), "danger");
+    }
+}
+cargarDashboard();
+</script>
+</body>
+</html>

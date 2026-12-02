@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD de Categorías</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <script src="common.js"></script>
+    <script>exigirLogin();</script>
+</head>
+<body class="bg-light">
+<div id="nav"></div>
+
+<div class="container pb-4">
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="mb-3" id="tituloForm">Nueva categoría</h5>
+            <input type="hidden" id="categoriaId">
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <input type="text" class="form-control" id="nombre" placeholder="Nombre (ej. Limpieza)">
+                </div>
+                <div class="col-md-8">
+                    <input type="text" class="form-control" id="descripcion" placeholder="Descripción (opcional)">
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <button type="button" class="btn btn-success" id="btnGuardar" onclick="procesarFormulario()">Guardar</button>
+                <button type="button" class="btn btn-primary" onclick="limpiarFormulario()">Limpiar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="avisos"></div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <table id="tablaCategorias" class="table table-striped table-bordered w-100">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+pintarNav("categorias.html");
+
+let tabla;
+let categorias = [];
+
+$(document).ready(function () {
+    tabla = $("#tablaCategorias").DataTable({
+        data: [],
+        columns: [
+            { data: "CategoriaID" },
+            { data: "Nombre",      render: d => escapar(d) },
+            { data: "Descripcion", render: d => escapar(d) },
+            {
+                data: "CategoriaID",
+                orderable: false,
+                searchable: false,
+                render: id => `
+                    <button class="btn btn-outline-primary btn-sm btn-editar" data-id="${id}">Editar</button>
+                    <button class="btn btn-outline-danger btn-sm btn-eliminar" data-id="${id}">Eliminar</button>`
+            }
+        ],
+        language: idiomaTabla
+    });
+
+    $("#tablaCategorias tbody").on("click", ".btn-editar", function () {
+        editar(Number($(this).data("id")));
+    });
+    $("#tablaCategorias tbody").on("click", ".btn-eliminar", function () {
+        eliminarCategoria(Number($(this).data("id")));
+    });
+
+    obtenerCategorias();
+});
+
+async function obtenerCategorias() {
+    try {
+        categorias = await api("/categorias");
+        tabla.clear().rows.add(categorias).draw();
+    } catch (error) {
+        mostrarAviso("No se pudo cargar la lista: " + escapar(error.message), "danger");
+    }
+}
+
+function leerFormulario() {
+    return {
+        Nombre:      document.getElementById("nombre").value.trim(),
+        Descripcion: document.getElementById("descripcion").value.trim()
+    };
+}
+
+async function procesarFormulario() {
+    const datos = leerFormulario();
+    if (!datos.Nombre) {
+        return mostrarAviso("⚠️ El nombre es obligatorio", "warning");
+    }
+
+    const id = document.getElementById("categoriaId").value;
+    try {
+        if (id) {
+            await api(`/categorias/${id}`, { method: "PUT", body: JSON.stringify(datos) });
+            mostrarAviso(`Categoría ${id} actualizada exitosamente`);
+        } else {
+            const r = await api("/categorias", { method: "POST", body: JSON.stringify(datos) });
+            mostrarAviso(r.message);
+        }
+        limpiarFormulario();
+        obtenerCategorias();
+    } catch (error) {
+        mostrarAviso("Error al guardar: " + escapar(error.message), "danger");
+    }
+}
+
+function editar(id) {
+    const c = categorias.find(x => x.CategoriaID === id);
+    if (!c) return;
+
+    document.getElementById("categoriaId").value = c.CategoriaID;
+    document.getElementById("nombre").value      = c.Nombre;
+    document.getElementById("descripcion").value = c.Descripcion ?? "";
+
+    document.getElementById("tituloForm").textContent = `Editando categoría #${c.CategoriaID}`;
+    document.getElementById("btnGuardar").textContent = "Actualizar";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function eliminarCategoria(id) {
+    if (!confirm(`¿Eliminar la categoría con ID ${id}?`)) return;
+    try {
+        await api(`/categorias/${id}`, { method: "DELETE" });
+        mostrarAviso(`Categoría ${id} eliminada exitosamente`);
+        obtenerCategorias();
+    } catch (error) {
+        mostrarAviso("Error al eliminar: " + escapar(error.message), "danger");
+    }
+}
+
+function limpiarFormulario() {
+    document.getElementById("categoriaId").value = "";
+    document.getElementById("nombre").value      = "";
+    document.getElementById("descripcion").value = "";
+    document.getElementById("tituloForm").textContent = "Nueva categoría";
+    document.getElementById("btnGuardar").textContent = "Guardar";
+}
+</script>
+</body>
+</html>

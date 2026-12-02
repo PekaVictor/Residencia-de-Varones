@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD de Tareas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <script src="common.js"></script>
+    <script>exigirLogin();</script>
+</head>
+<body class="bg-light">
+<div id="nav"></div>
+
+<div class="container pb-4">
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="mb-3" id="tituloForm">Nueva tarea</h5>
+            <input type="hidden" id="tareaId">
+
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <input type="text" class="form-control" id="titulo" placeholder="Título de la tarea">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1" for="selCategoria">Categoría</label>
+                    <select class="form-select" id="selCategoria"><option value="">-- Categoría --</option></select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small mb-1" for="selMonitor">Monitor</label>
+                    <select class="form-select" id="selMonitor"><option value="">-- Monitor --</option></select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1" for="selPrioridad">Prioridad</label>
+                    <select class="form-select" id="selPrioridad">
+                        <option>Alta</option>
+                        <option selected>Media</option>
+                        <option>Baja</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1" for="fecha">Fecha límite</label>
+                    <input type="date" class="form-control" id="fecha">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1" for="selEstado">Estado</label>
+                    <select class="form-select" id="selEstado">
+                        <option>Pendiente</option>
+                        <option>En proceso</option>
+                        <option>Completada</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <button type="button" class="btn btn-success" id="btnGuardar" onclick="procesarFormulario()">Agregar tarea</button>
+                <button type="button" class="btn btn-primary" onclick="limpiarFormulario()">Limpiar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="avisos"></div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <label for="filtroEstado" class="mb-0">Mostrar:</label>
+                <select id="filtroEstado" class="form-select form-select-sm w-auto">
+                    <option value="">Todas</option>
+                    <option>Pendiente</option>
+                    <option>En proceso</option>
+                    <option>Completada</option>
+                </select>
+            </div>
+
+            <table id="tablaTareas" class="table table-striped table-bordered w-100">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Título</th>
+                        <th>Categoría</th>
+                        <th>Monitor</th>
+                        <th>Prioridad</th>
+                        <th>Límite</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+pintarNav("tareas.html");
+
+const COL_ESTADO = 6;
+let tabla;
+let tareas = [];
+
+$(document).ready(function () {
+    tabla = $("#tablaTareas").DataTable({
+        data: [],
+        order: [[0, "desc"]],
+        columns: [
+            { data: "TareaID" },
+            { data: "Titulo",    render: d => escapar(d) },
+            { data: "Categoria", render: d => escapar(d) },
+            { data: "Monitor",   render: d => escapar(d) },
+            {
+                data: "Prioridad",
+                render: (d, tipo) => tipo === "display"
+                    ? `<span class="${CLASE_PRIORIDAD[d] || ""}">${escapar(d)}</span>` : d
+            },
+            { data: "FechaLimite" },
+            {
+                data: "Estado",
+                render: (d, tipo) => tipo === "display"
+                    ? `<span class="badge ${CLASE_ESTADO[d] || "text-bg-secondary"}">${escapar(d)}</span>` : d
+            },
+            {
+                data: "TareaID",
+                orderable: false,
+                searchable: false,
+                render: (id, tipo, fila) => `
+                    <button class="btn btn-outline-success btn-sm btn-avanzar" data-id="${id}"
+                        ${fila.Estado === "Completada" ? "disabled" : ""}>Avanzar</button>
+                    <button class="btn btn-outline-primary btn-sm btn-editar" data-id="${id}">Editar</button>
+                    <button class="btn btn-outline-danger btn-sm btn-eliminar" data-id="${id}">Eliminar</button>`
+            }
+        ],
+        language: idiomaTabla
+    });
+
+    $("#tablaTareas tbody").on("click", ".btn-avanzar",  function () { avanzar(Number($(this).data("id"))); });
+    $("#tablaTareas tbody").on("click", ".btn-editar",   function () { editar(Number($(this).data("id"))); });
+    $("#tablaTareas tbody").on("click", ".btn-eliminar", function () { eliminarTarea(Number($(this).data("id"))); });
+
+    $("#filtroEstado").on("change", function () {
+        const v = this.value;
+        tabla.column(COL_ESTADO).search(v ? "^" + v + "$" : "", true, false).draw();
+    });
+
+    cargarListas();
+    obtenerTareas();
+});
+
+// Llena los <select> de categoría y monitor
+async function cargarListas() {
+    try {
+        const [categorias, usuarios] = await Promise.all([api("/categorias"), api("/usuarios")]);
+
+        document.getElementById("selCategoria").innerHTML =
+            `<option value="">-- Categoría --</option>` +
+            categorias.map(c => `<option value="${c.CategoriaID}">${escapar(c.Nombre)}</option>`).join("");
+
+        document.getElementById("selMonitor").innerHTML =
+            `<option value="">-- Monitor --</option>` +
+            usuarios.map(u => `<option value="${u.UsuarioID}">${escapar(u.Nombre)}</option>`).join("");
+    } catch (error) {
+        mostrarAviso("No se pudieron cargar categorías y monitores: " + escapar(error.message), "danger");
+    }
+}
+
+async function obtenerTareas() {
+    try {
+        tareas = await api("/tareas");
+        tabla.clear().rows.add(tareas).draw();
+    } catch (error) {
+        mostrarAviso("No se pudo cargar la lista: " + escapar(error.message), "danger");
+    }
+}
+
+function leerFormulario() {
+    return {
+        Titulo:      document.getElementById("titulo").value.trim(),
+        CategoriaID: document.getElementById("selCategoria").value,
+        UsuarioID:   document.getElementById("selMonitor").value,
+        Prioridad:   document.getElementById("selPrioridad").value,
+        FechaLimite: document.getElementById("fecha").value,
+        Estado:      document.getElementById("selEstado").value
+    };
+}
+
+async function procesarFormulario() {
+    const datos = leerFormulario();
+    if (!datos.Titulo || !datos.CategoriaID || !datos.UsuarioID || !datos.FechaLimite) {
+        return mostrarAviso("⚠️ Escribe el título, elige categoría y monitor, y la fecha límite", "warning");
+    }
+
+    const id = document.getElementById("tareaId").value;
+    try {
+        if (id) {
+            await api(`/tareas/${id}`, { method: "PUT", body: JSON.stringify(datos) });
+            mostrarAviso(`Tarea ${id} actualizada exitosamente`);
+        } else {
+            const r = await api("/tareas", { method: "POST", body: JSON.stringify(datos) });
+            mostrarAviso(r.message);
+        }
+        limpiarFormulario();
+        obtenerTareas();
+    } catch (error) {
+        mostrarAviso("Error al guardar: " + escapar(error.message), "danger");
+    }
+}
+
+// Pasa la tarea al siguiente estado: Pendiente -> En proceso -> Completada
+async function avanzar(id) {
+    const t = tareas.find(x => x.TareaID === id);
+    if (!t) return;
+    const siguiente = ESTADOS[ESTADOS.indexOf(t.Estado) + 1];
+    if (!siguiente) return;
+
+    try {
+        await api(`/tareas/${id}`, {
+            method: "PUT",
+            body: JSON.stringify({
+                Titulo: t.Titulo, CategoriaID: t.CategoriaID, UsuarioID: t.UsuarioID,
+                Prioridad: t.Prioridad, FechaLimite: t.FechaLimite, Estado: siguiente
+            })
+        });
+        mostrarAviso(`Tarea ${id}: ${t.Estado} → ${siguiente}`);
+        obtenerTareas();
+    } catch (error) {
+        mostrarAviso("Error al avanzar: " + escapar(error.message), "danger");
+    }
+}
+
+function editar(id) {
+    const t = tareas.find(x => x.TareaID === id);
+    if (!t) return;
+
+    document.getElementById("tareaId").value       = t.TareaID;
+    document.getElementById("titulo").value        = t.Titulo;
+    document.getElementById("selCategoria").value  = t.CategoriaID;
+    document.getElementById("selMonitor").value    = t.UsuarioID;
+    document.getElementById("selPrioridad").value  = t.Prioridad;
+    document.getElementById("fecha").value         = t.FechaLimite;
+    document.getElementById("selEstado").value     = t.Estado;
+
+    document.getElementById("tituloForm").textContent = `Editando tarea #${t.TareaID}`;
+    document.getElementById("btnGuardar").textContent = "Actualizar";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function eliminarTarea(id) {
+    if (!confirm(`¿Eliminar la tarea con ID ${id}?`)) return;
+    try {
+        await api(`/tareas/${id}`, { method: "DELETE" });
+        mostrarAviso(`Tarea ${id} eliminada exitosamente`);
+        obtenerTareas();
+    } catch (error) {
+        mostrarAviso("Error al eliminar: " + escapar(error.message), "danger");
+    }
+}
+
+function limpiarFormulario() {
+    document.getElementById("tareaId").value       = "";
+    document.getElementById("titulo").value        = "";
+    document.getElementById("selCategoria").value  = "";
+    document.getElementById("selMonitor").value    = "";
+    document.getElementById("selPrioridad").value  = "Media";
+    document.getElementById("fecha").value         = "";
+    document.getElementById("selEstado").value     = "Pendiente";
+    document.getElementById("tituloForm").textContent = "Nueva tarea";
+    document.getElementById("btnGuardar").textContent = "Agregar tarea";
+}
+</script>
+</body>
+</html>
